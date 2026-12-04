@@ -1,0 +1,9 @@
+{
+    "recommendations": [
+        "ms-python.python",
+        "ms-python.vscode-pylance",
+        "jebbs.plantuml",
+        "ms-vscode.cpptools",
+        "mathworks.language-matlab"
+    ]
+}

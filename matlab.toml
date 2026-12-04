@@ -1,0 +1,25 @@
+name = "OmegaGNC"
+
+[folders]
+path = [
+    "configuration",
+    "flight_software",
+    "flight_software/control",
+    "flight_software/guidance",
+    "flight_software/mode_manager",
+    "flight_software/navigation",
+    "interfaces",
+    "scenarios",
+    "simulator",
+    "simulator/actuators",
+    "simulator/dynamics",
+    "simulator/environment",
+    "simulator/sensors",
+    "tests",
+    "verification/criteria",
+    "verification/metrics",
+]
+
+[simulink]
+cache-folder = "generated/cache"
+codegen-folder = "generated/code"
