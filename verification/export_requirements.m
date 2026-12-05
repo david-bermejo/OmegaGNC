@@ -1,5 +1,5 @@
 
-function export_requirements()
+function export_requirements(destination)
 
     project = currentProject;
     root = project.RootFolder;
@@ -9,8 +9,9 @@ function export_requirements()
 
     source = fullfile(root, "requirements");
 
-    destination = fullfile(root, ...
-        "generated", "requirements");
+    if nargin < 1
+        destination = fullfile(root, "generated", "requirements");
+    end
 
     assert(isfile(executable), ...
         "StrictDoc executable not found.");

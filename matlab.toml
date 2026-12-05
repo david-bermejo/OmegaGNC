@@ -19,6 +19,7 @@ path = [
     "verification/criteria",
     "verification/metrics",
     "verification",
+    "tools",
 ]
 
 [simulink]

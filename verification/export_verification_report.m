@@ -1,11 +1,14 @@
-function filename = export_verification_report(db, results, rvm, coverage, summary)
+function filename = export_verification_report(db, results, rvm, coverage, summary, filename)
 %EXPORT_VERIFICATION_REPORT Export the current campaign, never edit SDoc.
-    project = currentProject;
-    folder = fullfile(project.RootFolder, "generated", "verification");
+    if nargin < 6
+        project = currentProject;
+        filename = fullfile(project.RootFolder, "generated", ...
+            "verification", "Verification_Report.xlsx");
+    end
+    folder = fileparts(filename);
     if ~isfolder(folder)
         mkdir(folder);
     end
-    filename = fullfile(folder, "Verification_Report.xlsx");
 
     % Write a fresh workbook first so deleted rows/sheets never survive.
     temporary = string(tempname(folder)) + ".xlsx";

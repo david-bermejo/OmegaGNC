@@ -1,4 +1,4 @@
-function report = run_test_case(db, testID)
+function report = run_test_case(db, testID, evidenceFile)
 
     testID = string(testID);
 
@@ -23,6 +23,15 @@ function report = run_test_case(db, testID)
 
     fprintf("\nRunning %s: %s\n", test.test_id, test.title);
 
+    % Initialize evidence so failed tests also have a record.
+    cfg = [];
+    simOut = [];
+    metrics = [];
+    units = [];
+    error_details = "";
+    random_state = rng;
+    started_utc = datetime("now", TimeZone="UTC");
+
     try
         % Load the scenario defined in StrictDoc.
         cfg = feval(char(test.scenario));
@@ -45,6 +54,7 @@ function report = run_test_case(db, testID)
         report.error_message = strings(height(report), 1);
 
     catch ME
+        error_details = string(getReport(ME, "extended", "hyperlinks", "off"));
         % Execution/configuration errors are not requirement failures.
         report = criteria;
         n = height(criteria);
@@ -58,6 +68,15 @@ function report = run_test_case(db, testID)
     end
 
     report.test_id = repmat(testID, height(report), 1);
+
+    finished_utc = datetime("now", TimeZone="UTC");
+
+    % Keep storage errors separate from simulation/criterion errors.
+    if nargin >= 3 && strlength(string(evidenceFile)) > 0
+        save(evidenceFile, "test", "cfg", "simOut", "metrics", ...
+            "units", "report", "error_details", "random_state", ...
+            "started_utc", "finished_utc", "-v7.3");
+    end
 
     fprintf("Result: PASS=%d, FAIL=%d, ERROR=%d\n", ...
         nnz(report.status == "PASS"), nnz(report.status == "FAIL"), ...
