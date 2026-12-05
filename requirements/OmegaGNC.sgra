@@ -1,0 +1,78 @@
+[GRAMMAR]
+ELEMENTS:
+- TAG: REQUIREMENT
+  FIELDS:
+  - TITLE: UID
+    TYPE: String
+    REQUIRED: True
+  - TITLE: STATUS
+    TYPE: SingleChoice(Draft, Approved, Retired)
+    REQUIRED: True
+  - TITLE: CATEGORY
+    TYPE: SingleChoice(Functional, Performance, Interface, Safety, Design, Timing)
+    REQUIRED: True
+  - TITLE: VERIFICATION
+    TYPE: SingleChoice(Simulation, Test, Analysis, Inspection, Review)
+    REQUIRED: True
+  - TITLE: TITLE
+    TYPE: String
+    REQUIRED: True
+  - TITLE: STATEMENT
+    TYPE: String
+    REQUIRED: True
+  - TITLE: RATIONALE
+    TYPE: String
+    REQUIRED: False
+  RELATIONS:
+  - TYPE: Parent
+    ROLE: Derives
+  - TYPE: File
+- TAG: CRITERION
+  FIELDS:
+  - TITLE: UID
+    TYPE: String
+    REQUIRED: True
+  - TITLE: METRIC
+    TYPE: String
+    REQUIRED: True
+  - TITLE: OPERATOR
+    TYPE: String
+    REQUIRED: True
+  - TITLE: LIMIT
+    TYPE: String
+    REQUIRED: True
+  - TITLE: UNIT
+    TYPE: String
+    REQUIRED: True
+  - TITLE: STATEMENT
+    TYPE: String
+    REQUIRED: True
+  RELATIONS:
+  - TYPE: Parent
+    ROLE: Verifies
+- TAG: TEST_CASE
+  FIELDS:
+  - TITLE: UID
+    TYPE: String
+    REQUIRED: True
+  - TITLE: TITLE
+    TYPE: String
+    REQUIRED: True
+  - TITLE: PURPOSE
+    TYPE: SingleChoice(Verification, Diagnostic)
+    REQUIRED: True
+  - TITLE: MODEL
+    TYPE: String
+    REQUIRED: True
+  - TITLE: SCENARIO
+    TYPE: String
+    REQUIRED: True
+  - TITLE: EVALUATOR
+    TYPE: String
+    REQUIRED: True
+  - TITLE: STATEMENT
+    TYPE: String
+    REQUIRED: True
+  RELATIONS:
+  - TYPE: Parent
+    ROLE: Evaluates

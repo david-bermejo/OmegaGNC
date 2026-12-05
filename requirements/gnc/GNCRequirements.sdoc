@@ -1,0 +1,17 @@
+[DOCUMENT]
+TITLE: GNC Requirements Specification
+
+[GRAMMAR]
+IMPORT_FROM_FILE: @omegagnc
+
+[REQUIREMENT]
+UID: GNC-001
+STATUS: Draft
+CATEGORY: Functional
+VERIFICATION: Simulation
+TITLE: Attitude tracking
+STATEMENT: The GNC system shall track the commanded spacecraft attitude.
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS-001
+  ROLE: Derives

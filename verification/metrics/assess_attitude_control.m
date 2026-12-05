@@ -1,5 +1,4 @@
-
-function metrics = assess_attitude_control(simOut, cfg)
+function [metrics, units] = assess_attitude_control(simOut, cfg)
 
 % Extract logged signals
 logs = simOut.logsout;
@@ -67,5 +66,12 @@ metrics.peak_torque = max(abs(torque));
 % Control effort (zero-order held torque)
 metrics.control_effort = ...
     sum(torque(1:end-1).^2 .* diff(tu));
+
+% Metric units
+units.settling_time      = "s";
+units.overshoot          = "%";
+units.steady_state_error = "rad";
+units.peak_torque        = "N*m";
+units.control_effort     = "N^2*m^2*s";
 
 end

@@ -46,3 +46,4 @@ __pycache__/
 
 # Generated artifacts
 generated/
+requirements/output/

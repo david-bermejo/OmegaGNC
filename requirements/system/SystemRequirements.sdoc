@@ -1,0 +1,14 @@
+[DOCUMENT]
+TITLE: System Requirements Specification
+ROOT: True
+
+[GRAMMAR]
+IMPORT_FROM_FILE: @omegagnc
+
+[REQUIREMENT]
+UID: SYS-001
+STATUS: Draft
+CATEGORY: Functional
+VERIFICATION: Test
+TITLE: Attitude control capability
+STATEMENT: The spacecraft shall provide attitude control capability.

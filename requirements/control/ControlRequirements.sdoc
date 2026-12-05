@@ -1,0 +1,101 @@
+[DOCUMENT]
+TITLE: Control Requirements Specification
+
+[GRAMMAR]
+IMPORT_FROM_FILE: @omegagnc
+
+[REQUIREMENT]
+UID: AOCS-PERF-001
+STATUS: Draft
+CATEGORY: Performance
+VERIFICATION: Simulation
+TITLE: Attitude settling time
+STATEMENT: The attitude control system shall settle within 6 seconds following a nominal unit step reference command, using a tolerance band of 2 percent of the step amplitude.
+RELATIONS:
+- TYPE: Parent
+  VALUE: GNC-001
+  ROLE: Derives
+
+[CRITERION]
+UID: VC-CTL-001
+METRIC: settling_time
+OPERATOR: <=
+LIMIT: 6
+UNIT: s
+STATEMENT: Verify the settling time under nominal simulation conditions.
+RELATIONS:
+- TYPE: Parent
+  VALUE: AOCS-PERF-001
+  ROLE: Verifies
+
+[REQUIREMENT]
+UID: AOCS-PERF-002
+STATUS: Draft
+CATEGORY: Performance
+VERIFICATION: Simulation
+TITLE: Attitude overshoot
+STATEMENT: The attitude control system shall exhibit an overshoot not exceeding 5 percent following a nominal unit step reference command.
+RELATIONS:
+- TYPE: Parent
+  VALUE: GNC-001
+  ROLE: Derives
+
+[CRITERION]
+UID: VC-CTL-002
+METRIC: overshoot
+OPERATOR: <=
+LIMIT: 5
+UNIT: %
+STATEMENT: Verify the attitude overshoot.
+RELATIONS:
+- TYPE: Parent
+  VALUE: AOCS-PERF-002
+  ROLE: Verifies
+
+[REQUIREMENT]
+UID: AOCS-PERF-003
+STATUS: Draft
+CATEGORY: Performance
+VERIFICATION: Simulation
+TITLE: Attitude tracking accuracy
+STATEMENT: The final attitude tracking error shall not exceed 0.001 rad under nominal simulation conditions.
+RELATIONS:
+- TYPE: Parent
+  VALUE: GNC-001
+  ROLE: Derives
+
+[CRITERION]
+UID: VC-CTL-003
+METRIC: steady_state_error
+OPERATOR: <=
+LIMIT: 0.001
+UNIT: rad
+STATEMENT: Verify the final attitude tracking error.
+RELATIONS:
+- TYPE: Parent
+  VALUE: AOCS-PERF-003
+  ROLE: Verifies
+
+[REQUIREMENT]
+UID: AOCS-PERF-004
+STATUS: Draft
+CATEGORY: Performance
+VERIFICATION: Simulation
+TITLE: Maximum control torque
+STATEMENT: The absolute commanded control torque shall not exceed 15 N*m under nominal simulation conditions.
+RELATIONS:
+- TYPE: Parent
+  VALUE: GNC-001
+  ROLE: Derives
+
+[CRITERION]
+UID: VC-CTL-004
+METRIC: peak_torque
+OPERATOR: <=
+LIMIT: 15
+UNIT: N*m
+STATEMENT: Verify the maximum absolute control torque.
+RELATIONS:
+- TYPE: Parent
+  VALUE: AOCS-PERF-004
+  ROLE: Verifies

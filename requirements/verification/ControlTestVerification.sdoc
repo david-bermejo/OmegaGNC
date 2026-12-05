@@ -1,0 +1,49 @@
+[DOCUMENT]
+TITLE: Control Test Specification
+
+[GRAMMAR]
+IMPORT_FROM_FILE: @omegagnc
+
+[TEST_CASE]
+UID: TC-CTL-001
+TITLE: Nominal attitude step response
+PURPOSE: Verification
+MODEL: GNC_Simulator
+SCENARIO: scenario_nominal
+EVALUATOR: assess_attitude_control
+STATEMENT: Evaluate the attitude control performance under nominal operating conditions following a unit step reference command.
+RELATIONS:
+- TYPE: Parent
+  VALUE: VC-CTL-001
+  ROLE: Evaluates
+- TYPE: Parent
+  VALUE: VC-CTL-002
+  ROLE: Evaluates
+- TYPE: Parent
+  VALUE: VC-CTL-003
+  ROLE: Evaluates
+- TYPE: Parent
+  VALUE: VC-CTL-004
+  ROLE: Evaluates
+
+[TEST_CASE]
+UID: TC-CTL-002
+TITLE: Attitude control at 1 Hz
+PURPOSE: Diagnostic
+MODEL: GNC_Simulator
+SCENARIO: scenario_control_1Hz
+EVALUATOR: assess_attitude_control
+STATEMENT: Evaluate attitude control performance at a control execution frequency of 1 Hz as a diagnostic case for the verification infrastructure, outside the currently established nominal scenario.
+RELATIONS:
+- TYPE: Parent
+  VALUE: VC-CTL-001
+  ROLE: Evaluates
+- TYPE: Parent
+  VALUE: VC-CTL-002
+  ROLE: Evaluates
+- TYPE: Parent
+  VALUE: VC-CTL-003
+  ROLE: Evaluates
+- TYPE: Parent
+  VALUE: VC-CTL-004
+  ROLE: Evaluates
