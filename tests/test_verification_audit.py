@@ -150,6 +150,32 @@ class AuditTests(unittest.TestCase):
         vp.write_json(self.current, self.raw)
         self.assertEqual(self.audit()['status'], 'UNDETERMINED')
 
+    def test_design_declaration_change(self):
+        raw = sample()
+        raw['DOCUMENTS'][0]['NODES'].append(node('DE1', 'DESIGN_ELEMENT', 'REQ', 'AllocatedFrom', ARTIFACT='old.slx'))
+        old = va.nodes_from_export(raw)
+        raw['DOCUMENTS'][0]['NODES'][-1]['ARTIFACT'] = 'new.slx'
+        new = va.nodes_from_export(raw)
+        result = va.impact(old, new)
+        self.assertEqual(result['modified_nodes'], ['DE1'])
+        self.assertEqual(result['candidate_tests'], ['T1'])
+
+    def test_design_allocation_removed(self):
+        raw = sample()
+        raw['DOCUMENTS'][0]['NODES'].append(node('DE1', 'DESIGN_ELEMENT', 'REQ', 'AllocatedFrom'))
+        old = va.nodes_from_export(raw)
+        del raw['DOCUMENTS'][0]['NODES'][-1]['RELATIONS']
+        result = va.impact(old, va.nodes_from_export(raw))
+        self.assertEqual(result['candidate_tests'], ['T1'])
+
+    def test_design_added(self):
+        raw = sample()
+        old = va.nodes_from_export(raw)
+        raw['DOCUMENTS'][0]['NODES'].append(node('DE1', 'DESIGN_ELEMENT', 'REQ', 'AllocatedFrom'))
+        result = va.impact(old, va.nodes_from_export(raw))
+        self.assertEqual(result['added_nodes'], ['DE1'])
+        self.assertEqual(result['candidate_tests'], ['T1'])
+
     def test_path_escape(self):
         manifest = va.read_json(self.run / 'manifest.json')
         manifest['artifacts_sha256']['../current.json'] = vp.sha256(self.current)

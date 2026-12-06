@@ -1,0 +1,36 @@
+[DOCUMENT]
+TITLE: Control Design Traceability
+
+[GRAMMAR]
+IMPORT_FROM_FILE: @omegagnc
+
+[DESIGN_ELEMENT]
+UID: DE-CTL-001
+TITLE: Attitude controller
+TYPE: SimulinkModel
+ARTIFACT: flight_software/control/AttitudeController.slx
+STATEMENT: Single-axis attitude PD controller. Allocation identifies design responsibility, not proof of compliance.
+RELATIONS:
+- TYPE: Parent
+  VALUE: AOCS-PERF-001
+  ROLE: AllocatedFrom
+- TYPE: Parent
+  VALUE: AOCS-PERF-002
+  ROLE: AllocatedFrom
+- TYPE: Parent
+  VALUE: AOCS-PERF-003
+  ROLE: AllocatedFrom
+- TYPE: Parent
+  VALUE: AOCS-PERF-004
+  ROLE: AllocatedFrom
+
+[DESIGN_ELEMENT]
+UID: DE-CTL-002
+TITLE: Commanded torque computation
+TYPE: SimulinkBlock
+ARTIFACT: flight_software/control/AttitudeController.slx
+STATEMENT: Final torque computation, contributing to the torque requirement. The block is identified by its Tag equal to the UID; it does not by itself enforce the limit.
+RELATIONS:
+- TYPE: Parent
+  VALUE: AOCS-PERF-004
+  ROLE: AllocatedFrom

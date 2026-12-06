@@ -29,6 +29,10 @@ function db = import_requirements(filename)
         'VariableNames', {'test_id', 'title', 'purpose', ...
         'model', 'scenario', 'evaluator', 'document'});
 
+    db.design = table('Size', [0 5], ...
+        'VariableTypes', repmat({'string'}, 1, 5), ...
+        'VariableNames', {'design_id', 'title', 'type', 'artifact', 'document'});
+
     % Import all documents
     documents = as_cells(raw.DOCUMENTS);
 
@@ -42,6 +46,7 @@ function db = import_requirements(filename)
         db.requirements.requirement_id
         db.criteria.criterion_id
         db.tests.test_id
+        db.design.design_id
     ];
 
     assert(all(strlength(ids) > 0), ...
@@ -99,6 +104,15 @@ function db = import_requirements(filename)
     assert(all(ismember(db.tests.test_id, links.source_id)), ...
         "Test case without acceptance criteria.");
 
+    % Validate design allocations (unallocated elements remain visible).
+    allocations = db.relations(db.relations.role == "AllocatedFrom", :);
+    assert(all(ismember(allocations.source_id, db.design.design_id)), ...
+        "Invalid allocation source.");
+    assert(all(ismember(allocations.target_id, db.requirements.requirement_id)), ...
+        "Invalid allocation target.");
+    assert(height(unique(allocations)) == height(allocations), ...
+        "Duplicate design allocations.");
+
     % Recursive document traversal
     function visit_nodes(nodes, document)
 
@@ -143,6 +157,14 @@ function db = import_requirements(filename)
                         document
                     };
                 
+                case "DESIGN_ELEMENT"
+
+                    kind = string(node.TYPE);
+                    assert(ismember(kind, ["SimulinkModel", "SimulinkBlock"]), ...
+                        "Unsupported design type: %s", kind);
+                    db.design(end+1,:) = {string(node.UID), ...
+                        string(node.TITLE), kind, string(node.ARTIFACT), document};
+
                 case "TEST_CASE"
 
                     db.tests(end+1,:) = {

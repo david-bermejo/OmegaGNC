@@ -4,8 +4,8 @@ import json
 from pathlib import Path, PurePosixPath
 from verification_provenance import snapshot, sha256, write_json
 
-TYPES = {'REQUIREMENT', 'CRITERION', 'TEST_CASE'}
-ROLES = {'Derives', 'Verifies', 'Evaluates'}
+TYPES = {'REQUIREMENT', 'CRITERION', 'TEST_CASE', 'DESIGN_ELEMENT'}
+ROLES = {'Derives', 'Verifies', 'Evaluates', 'AllocatedFrom'}
 
 
 def read_json(path):
@@ -100,7 +100,18 @@ def impact(old, new):
                     pending.append(uid)
         return seen
 
-    affected = closure(seeds, children)
+    # A changed design declaration can affect the requirements allocated to it.
+    # Use both graphs to include removed allocations. Do not treat this as
+    # a complete model dependency analysis or authorize evidence reuse.
+    allocation_targets = set()
+    for graph in (old, new):
+        for uid in seeds:
+            node = graph.get(uid, {})
+            if node.get('kind') == 'DESIGN_ELEMENT':
+                allocation_targets.update(rel['VALUE'] for rel in node.get('RELATIONS', [])
+                                          if rel.get('TYPE') == 'Parent'
+                                          and rel.get('ROLE') == 'AllocatedFrom')
+    affected = closure(seeds | allocation_targets, children)
     related = closure(affected, parents)
     return {'added_nodes': sorted(added), 'removed_nodes': sorted(removed),
             'modified_nodes': sorted(modified), 'affected_nodes': sorted(affected),

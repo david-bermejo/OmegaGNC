@@ -76,3 +76,23 @@ ELEMENTS:
   RELATIONS:
   - TYPE: Parent
     ROLE: Evaluates
+- TAG: DESIGN_ELEMENT
+  FIELDS:
+  - TITLE: UID
+    TYPE: String
+    REQUIRED: True
+  - TITLE: TITLE
+    TYPE: String
+    REQUIRED: True
+  - TITLE: TYPE
+    TYPE: SingleChoice(SimulinkModel, SimulinkBlock)
+    REQUIRED: True
+  - TITLE: ARTIFACT
+    TYPE: String
+    REQUIRED: True
+  - TITLE: STATEMENT
+    TYPE: String
+    REQUIRED: True
+  RELATIONS:
+  - TYPE: Parent
+    ROLE: AllocatedFrom
