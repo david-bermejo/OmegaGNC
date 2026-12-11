@@ -10,11 +10,12 @@ function [report, folder, profiles] = benchmark_monte_carlo(testID, count, worke
     assert_saved_configuration();
     project=currentProject;
     root=string(project.RootFolder);
-    base=fullfile(root,'generated','benchmarks');
+    config=engineering_project_config(root);
+    base=fullfile(config.artifacts,'benchmarks');
     if ~isfolder(base), mkdir(base); end
     folder=string(tempname(base)); mkdir(folder);
     fprintf('Benchmark directory: %s\n',folder);
-    export_requirements(fullfile(folder,'strictdoc_export'));
+    export_requirements(fullfile(folder,'strictdoc_export'),config);
     files=dir(fullfile(folder,'strictdoc_export','**','index.json'));
     assert(numel(files)==1,'Expected one StrictDoc export.');
     db=import_requirements(fullfile(files(1).folder,files(1).name));
@@ -23,6 +24,8 @@ function [report, folder, profiles] = benchmark_monte_carlo(testID, count, worke
     assert(ismember(test.evaluator,["assess_attitude_control","assess_attitude_control_probability"]), ...
         'Pilot limited to the current deterministic GNC evaluators.');
     assert(test.model=="GNC_Simulator",'Pilot limited to GNC_Simulator.');
+    assert(resolve_simulation_adapter(test)=="configure_scenario_simulink", ...
+        'Pilot limited to the existing scenario configuration convention.');
     modelFile=string(which(char(test.model+".slx")));
     assert(strlength(modelFile)>0,'Model not found.');
     saved=rng; restore=onCleanup(@() rng(saved)); %#ok<NASGU>
@@ -38,15 +41,16 @@ function [report, folder, profiles] = benchmark_monte_carlo(testID, count, worke
     keep=startsWith(q,r+"/",IgnoreCase=ispc)|strcmpi(q,r);
     keep=keep & ~contains(q,["/.venv/","/generated/","/.git/"],IgnoreCase=ispc) ...
         & ~endsWith(q,["/.venv","/generated","/.git"],IgnoreCase=ispc);
+    a=replace(string(config.artifacts),"\","/");
+    keep=keep & ~startsWith(q,a+"/",IgnoreCase=ispc) & ~strcmpi(q,a);
     sourcePath=strjoin(p(keep),pathsep);
     assert(strlength(sourcePath)>0,'No project source paths found.');
-    python=fullfile(root,'.venv','Scripts','python.exe');
+    python=config.python;
     executable=fullfile(matlabroot,'bin','matlab.exe');
     if ~ispc
-        python=fullfile(root,'.venv','bin','python');
         executable=fullfile(matlabroot,'bin','matlab');
     end
-    launcher=fullfile(root,'tools','mc_local_processes.py');
+    launcher=fullfile(config.tools,'mc_local_processes.py');
     assert(isfile(python)&&isfile(executable)&&isfile(launcher),'Missing launcher or executable.');
     code=string(fileparts(mfilename('fullpath')));
     links=db.relations(db.relations.source_id==test.test_id & db.relations.role=="Evaluates",:);

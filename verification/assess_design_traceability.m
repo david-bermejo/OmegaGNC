@@ -5,10 +5,11 @@ function [elements, coverage, summary, db] = assess_design_traceability(db)
     root = project.RootFolder;
     assert_saved_configuration();
     if nargin == 0
-        folder = fullfile(root, "generated", "design");
+        config = engineering_project_config(root);
+        folder = fullfile(config.artifacts, "design");
         if ~isfolder(folder), mkdir(folder); end
         exportFolder = tempname(folder);
-        export_requirements(exportFolder);
+        export_requirements(exportFolder, config);
         files = dir(fullfile(exportFolder, "**", "index.json"));
         assert(numel(files) == 1, "Expected exactly one StrictDoc export.");
         db = import_requirements(fullfile(files(1).folder, files(1).name));

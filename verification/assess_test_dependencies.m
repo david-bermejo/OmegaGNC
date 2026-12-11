@@ -6,10 +6,11 @@ function [index, G, db, seeds] = assess_test_dependencies(db)
     assert_saved_configuration();
 
     if nargin == 0
-        folder = fullfile(root, "generated", "dependencies");
+        config = engineering_project_config(root);
+        folder = fullfile(config.artifacts, "dependencies");
         if ~isfolder(folder), mkdir(folder); end
         exportFolder = tempname(folder);
-        export_requirements(exportFolder);
+        export_requirements(exportFolder, config);
         files = dir(fullfile(exportFolder, "**", "index.json"));
         assert(numel(files) == 1, "Expected exactly one StrictDoc JSON export.");
         db = import_requirements(fullfile(files(1).folder, files(1).name));
@@ -22,10 +23,11 @@ function [index, G, db, seeds] = assess_test_dependencies(db)
         'VariableNames', {'test_id','role','entry_point','file'});
     for i = 1:height(db.tests)
         t = db.tests(i,:);
-        names = [t.model; t.scenario; t.evaluator];
-        roles = ["Model"; "Scenario"; "Evaluator"];
+        adapter = resolve_simulation_adapter(t);
+        names = [t.model; t.scenario; t.evaluator; adapter];
+        roles = ["Model"; "Scenario"; "Evaluator"; "Adapter"];
         paths = [model_file(t.model); string(which(char(t.scenario))); ...
-            string(which(char(t.evaluator)))];
+            string(which(char(t.evaluator))); string(which(char(adapter)))];
         for j = 1:numel(roles)
             seeds(end+1,:) = {t.test_id, roles(j), names(j), paths(j)};
         end

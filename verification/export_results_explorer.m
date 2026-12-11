@@ -8,8 +8,9 @@ function [filename, dataFile] = export_results_explorer(runFolder, maxTraces, ma
     end
     project = currentProject;
     root = project.RootFolder;
-    python = fullfile(root, '.venv', 'Scripts', 'python.exe');
-    script = fullfile(root, 'tools', 'results_explorer.py');
+    config = engineering_project_config(root);
+    python = config.python;
+    script = fullfile(config.tools, 'results_explorer.py');
     assert(isfile(python) && isfile(script), 'Results explorer tool not found.');
     [status, output] = system(sprintf('"%s" "%s" preflight "%s"',python,script,runFolder));
     assert(status==0, 'Evidence validation failed: %s',output);
@@ -29,7 +30,8 @@ function [filename, dataFile] = export_results_explorer(runFolder, maxTraces, ma
     closeFile = onCleanup(@() fclose(fid));
     fprintf(fid,'%s',jsonencode(data));
     clear closeFile
-    [status, output] = system(sprintf('"%s" "%s" render "%s" "%s"',python,script,runFolder,temp));
+    outputRoot = fullfile(config.artifacts,"verification","reports");
+    [status, output] = system(sprintf('"%s" "%s" render "%s" "%s" --reports-root "%s"',python,script,runFolder,temp,outputRoot));
     assert(status==0,'Results report generation failed: %s',output);
     filename = string(strtrim(output));
     assert(isfile(filename),'Results report not found.');

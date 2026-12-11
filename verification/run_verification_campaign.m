@@ -3,10 +3,11 @@ function [results, db, rvm, coverage, summary, runFolder] = run_verification_cam
     fullCampaign = nargin == 0;
     project = currentProject;
     root = project.RootFolder;
+    config = engineering_project_config(root);
     assert_saved_configuration();
 
     % Each invocation owns a new evidence directory. No previous run is edited.
-    folder = fullfile(root, "generated", "verification");
+    folder = fullfile(config.artifacts, "verification");
     runs = fullfile(folder, "runs");
     if ~isfolder(runs), mkdir(runs); end
     started_utc = datetime("now", TimeZone="UTC");
@@ -21,16 +22,16 @@ function [results, db, rvm, coverage, summary, runFolder] = run_verification_cam
     fprintf("Evidence directory: %s\n", runFolder);
 
     % Without a final manifest the directory is an incomplete run.
-    capture_verification_provenance(root, runFolder, "start");
+    capture_verification_provenance(root, runFolder, "start", config);
     matlab_version = version;
     installed_products = ver;
     platform = computer;
     save(fullfile(runFolder, "environment.mat"), "started_utc", ...
-        "matlab_version", "installed_products", "platform");
+        "matlab_version", "installed_products", "platform", "config");
 
     % Fresh export, never reuse an index.json from a previous campaign.
     exportFolder = fullfile(runFolder, "strictdoc_export");
-    export_requirements(exportFolder);
+    export_requirements(exportFolder, config);
     files = dir(fullfile(exportFolder, "**", "index.json"));
     assert(numel(files) == 1, "Expected exactly one StrictDoc JSON export.");
     source = fullfile(files(1).folder, files(1).name);
@@ -98,7 +99,7 @@ function [results, db, rvm, coverage, summary, runFolder] = run_verification_cam
 
     % Do not finalize evidence if unsaved changes occurred during execution.
     assert_saved_configuration();
-    capture_verification_provenance(root, runFolder, "finish");
+    capture_verification_provenance(root, runFolder, "finish", config);
     provenance = jsondecode(fileread(fullfile(runFolder, "manifest.json")));
     if string(provenance.source_state) ~= "UNCHANGED_CLEAN"
         warning("OmegaGNC:EvidenceSourceState", ...

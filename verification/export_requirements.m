@@ -1,16 +1,12 @@
 
-function export_requirements(destination)
+function export_requirements(destination, config)
 
-    project = currentProject;
-    root = project.RootFolder;
-
-    executable = fullfile(root, ...
-        ".venv", "Scripts", "strictdoc.exe");
-
-    source = fullfile(root, "requirements");
+    if nargin < 2, config = engineering_project_config(); end
+    executable = config.strictdoc;
+    source = config.requirements;
 
     if nargin < 1
-        destination = fullfile(root, "generated", "requirements");
+        destination = fullfile(config.artifacts, "requirements");
     end
 
     assert(isfile(executable), ...
@@ -19,6 +15,7 @@ function export_requirements(destination)
     previousFolder = pwd;
     cleanup = onCleanup(@() cd(previousFolder));
 
+    assert(isfolder(source), "Engineering:RequirementsMissing", "Requirements directory not found: %s", source);
     cd(source);
 
     command = sprintf( ...

@@ -2,8 +2,9 @@ function [report, auditFolder] = audit_verification_evidence(runFolder)
 %AUDIT_VERIFICATION_EVIDENCE Check archived evidence without re-running simulation.
     project = currentProject;
     root = project.RootFolder;
+    config = engineering_project_config(root);
     assert_saved_configuration();
-    runs = fullfile(root, "generated", "verification", "runs");
+    runs = fullfile(config.artifacts, "verification", "runs");
     if nargin < 1
         entries = dir(runs);
         entries = entries([entries.isdir]);
@@ -17,20 +18,20 @@ function [report, auditFolder] = audit_verification_evidence(runFolder)
     [ok, info] = fileattrib(runFolder);
     assert(ok, "Cannot resolve evidence directory.");
     runFolder = string(info.Name);
-    audits = fullfile(root, "generated", "verification", "audits");
+    audits = fullfile(config.artifacts, "verification", "audits");
     if ~isfolder(audits), mkdir(audits); end
     auditFolder = string(tempname(audits));
     [ok, message] = mkdir(auditFolder);
     assert(ok, "%s", message);
 
-    executable = fullfile(root, ".venv", "Scripts", "python.exe");
-    script = fullfile(root, "tools", "verification_audit.py");
+    executable = config.python;
+    script = fullfile(config.tools, "verification_audit.py");
     assert(isfile(executable) && isfile(script), "Audit tool not found.");
-    capture_verification_provenance(root, auditFolder, "start");
+    capture_verification_provenance(root, auditFolder, "start", config);
     exportFolder = fullfile(auditFolder, "strictdoc_export");
     exportArgs = "";
     try
-        export_requirements(exportFolder);
+        export_requirements(exportFolder, config);
         files = dir(fullfile(exportFolder, "**", "index.json"));
         assert(numel(files) == 1, "Expected one StrictDoc JSON export.");
         filename = fullfile(files(1).folder, files(1).name);

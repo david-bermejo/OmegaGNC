@@ -1,8 +1,8 @@
 function filename = export_verification_report(db, results, rvm, coverage, summary, filename)
 %EXPORT_VERIFICATION_REPORT Export the current campaign, never edit SDoc.
     if nargin < 6
-        project = currentProject;
-        filename = fullfile(project.RootFolder, "generated", ...
+        config = engineering_project_config();
+        filename = fullfile(config.artifacts, ...
             "verification", "Verification_Report.xlsx");
     end
     folder = fileparts(filename);

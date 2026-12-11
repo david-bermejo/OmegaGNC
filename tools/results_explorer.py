@@ -99,12 +99,12 @@ def atomic_text(path, text):
         tmp.unlink(missing_ok=True)
 
 
-def generate(run, data_file):
+def generate(run, data_file, reports_root=None):
     run = Path(run).resolve()
     plan = preflight(run)
     data = validate(read_json(Path(data_file)), plan)
     document = render(data)
-    folder = (run.parent.parent / 'reports' / run.name).resolve()
+    folder = ((Path(reports_root) if reports_root is not None else run.parent.parent / 'reports') / run.name).resolve()
     if folder.is_relative_to(run.parent) or folder == run:
         raise ValueError('Results output must be outside evidence directories')
     for name in ('results.json', 'results.html'):
@@ -122,13 +122,14 @@ def main():
     p.add_argument('action', choices=['preflight','render'])
     p.add_argument('run', type=Path)
     p.add_argument('data', nargs='?', type=Path)
+    p.add_argument('--reports-root', type=Path)
     a = p.parse_args()
     try:
         if a.action == 'preflight':
             print(json.dumps(preflight(a.run), ensure_ascii=True))
         else:
             if a.data is None: raise ValueError('Missing extracted results JSON')
-            print(generate(a.run, a.data))
+            print(generate(a.run, a.data, a.reports_root))
     except (OSError, ValueError, KeyError, TypeError) as exc:
         p.exit(1, f'Results explorer: {exc}\n')
 

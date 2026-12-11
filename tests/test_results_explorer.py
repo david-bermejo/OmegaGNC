@@ -37,6 +37,14 @@ class ResultsTests(unittest.TestCase):
         self.assertEqual(json.loads(out.with_name('results.json').read_text()),d)
         self.assertNotIn('Example </script>',out.read_text())
         self.assertEqual(preflight(self.run),self.plan)
+    def test_configured_reports_root(self):
+        d=data(self.plan); p=self.run.parent.parent/'temp.json';p.write_text(json.dumps(d))
+        reports=self.run.parent.parent/'custom output'/'reports'
+        out=generate(self.run,p,reports)
+        self.assertEqual(out,reports/self.run.name/'results.html')
+        self.assertTrue(out.is_file())
+        with self.assertRaisesRegex(ValueError,'outside evidence'):
+            generate(self.run,p,self.run.parent)
     def test_corruption(self):
         (self.run/'tests/test_0001.mat').write_bytes(b'corrupt')
         with self.assertRaisesRegex(ValueError,'Hash mismatch'):preflight(self.run)

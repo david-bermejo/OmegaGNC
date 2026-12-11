@@ -8,11 +8,12 @@ function [results, comparison, previewFolder] = reevaluate_verification_evidence
     assert_saved_configuration();
     project = currentProject;
     root = project.RootFolder;
+    config = engineering_project_config(root);
     [audit, auditFolder] = audit_verification_evidence(runFolder);
     runFolder = string(audit.run_folder);
     exports = dir(fullfile(auditFolder,"strictdoc_export","**","index.json"));
     assert(numel(exports) == 1, "Current requirements export unavailable.");
-    parent = fullfile(root,"generated","verification","reevaluations");
+    parent = fullfile(config.artifacts,"verification","reevaluations");
     if ~isfolder(parent), mkdir(parent); end
     previewFolder = string(tempname(parent));
     [ok,message] = mkdir(previewFolder);
@@ -73,8 +74,8 @@ function [results, comparison, previewFolder] = reevaluate_verification_evidence
     fprintf("Preview only. Simulations executed: 0. Evidence: %s\n",previewFolder);
 
     function invoke_guard(action)
-        executable = fullfile(root,".venv","Scripts","python.exe");
-        script = fullfile(root,"tools","verification_reevaluation.py");
+        executable = config.python;
+        script = fullfile(config.tools,"verification_reevaluation.py");
         flag = "";
         if allowStatementReview, flag = " --allow-statement-review"; end
         command = sprintf('"%s" "%s" %s "%s" "%s" "%s"%s', ...

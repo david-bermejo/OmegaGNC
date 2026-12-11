@@ -1,7 +1,8 @@
-function capture_verification_provenance(root, runFolder, action)
+function capture_verification_provenance(root, runFolder, action, config)
 %CAPTURE_VERIFICATION_PROVENANCE Record source identity using project Python.
-    executable = fullfile(root, ".venv", "Scripts", "python.exe");
-    script = fullfile(root, "tools", "verification_provenance.py");
+    if nargin < 4, config = engineering_project_config(root); end
+    executable = config.python;
+    script = fullfile(config.tools, "verification_provenance.py");
     assert(isfile(executable) && isfile(script), ...
         "Verification provenance tool or project Python not found.");
     assert(ismember(string(action), ["start", "finish"]), ...

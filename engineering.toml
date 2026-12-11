@@ -1,0 +1,14 @@
+# Engineering framework project configuration, independent of matlab.toml.
+schema_version = 1
+
+[project]
+name = "OmegaGNC"
+
+[paths]
+requirements = "requirements"
+artifacts = "generated"
+
+# Optional StrictDoc executable, relative to project root or absolute.
+# Default: strictdoc executable alongside the selected Python interpreter.
+# [tools]
+# strictdoc = ".venv/Scripts/strictdoc.exe"
