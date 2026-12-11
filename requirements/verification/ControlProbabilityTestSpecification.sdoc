@@ -1,0 +1,20 @@
+[DOCUMENT]
+TITLE: Control Probability Test Specification
+
+[GRAMMAR]
+IMPORT_FROM_FILE: @omegagnc
+
+[TEST_CASE]
+UID: TC-CTL-004
+TITLE: Attitude settling probability with correlated initial conditions
+PURPOSE: Verification
+MODEL: GNC_Simulator
+SCENARIO: scenario_control_correlated
+EVALUATOR: assess_attitude_control_probability
+SAMPLES: 60
+SEED: 43
+STATEMENT: Run 60 independent jointly Gaussian initial-state samples at the nominal control frequency. Evaluate the fixed settling success event and its one-sided lower confidence bound. Do not stop early or change the seed based on results.
+RELATIONS:
+- TYPE: Parent
+  VALUE: VC-CTL-007
+  ROLE: Evaluates

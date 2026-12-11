@@ -29,26 +29,39 @@ function report = run_test_case(db, testID, evidenceFile)
     metrics = [];
     units = [];
     error_details = "";
+    monte_carlo = [];
     random_state = rng;
     started_utc = datetime("now", TimeZone="UTC");
 
     try
-        % Load the scenario defined in StrictDoc.
+        % Keep deterministic tests unchanged. Monte Carlo has an explicit
+        % sample count and seed declared in the test specification.
+        isMC = test.sample_count > 1;
+        if isMC
+            saved_rng = rng;
+            restore_rng = onCleanup(@() rng(saved_rng)); %#ok<NASGU>
+            rng(test.seed, "twister");
+        end
         cfg = feval(char(test.scenario));
 
-        % Configure and execute the simulation.
-        simIn = Simulink.SimulationInput(test.model);
-
-        simIn = setVariable(simIn, "scenario", cfg, ...
-            Workspace=test.model);
-
-        simIn = setModelParameter(simIn, ...
-            StopTime=string(cfg.simulation.stop_time));
-
-        simOut = sim(simIn);
-
-        % Evaluate and verify the simulation results.
-        [metrics, units] = feval(char(test.evaluator), simOut, cfg);
+        if isMC
+            [metrics, units, monte_carlo] = run_monte_carlo(test, cfg);
+            % Keep all attempted samples, including errors, in the MAT file.
+            assert(all(monte_carlo.status == "OK"), ...
+                "Monte Carlo execution incomplete: %d/%d samples succeeded.", ...
+                nnz(monte_carlo.status == "OK"), test.sample_count);
+            if isfield(monte_carlo, "aggregation_error")
+                error("OmegaGNC:MonteCarloAggregation", "%s", monte_carlo.aggregation_error);
+            end
+        else
+            assert(~isfield(cfg, "monte_carlo"), ...
+                "Scenario contains dispersions but test does not declare SAMPLES and SEED.");
+            simIn = Simulink.SimulationInput(test.model);
+            simIn = setVariable(simIn, "scenario", cfg, Workspace=test.model);
+            simIn = setModelParameter(simIn, StopTime=string(cfg.simulation.stop_time));
+            simOut = sim(simIn);
+            [metrics, units] = feval(char(test.evaluator), simOut, cfg);
+        end
 
         report = verify_metrics(metrics, units, criteria);
         report.error_message = strings(height(report), 1);
@@ -75,7 +88,7 @@ function report = run_test_case(db, testID, evidenceFile)
     if nargin >= 3 && strlength(string(evidenceFile)) > 0
         save(evidenceFile, "test", "cfg", "simOut", "metrics", ...
             "units", "report", "error_details", "random_state", ...
-            "started_utc", "finished_utc", "-v7.3");
+            "started_utc", "finished_utc", "monte_carlo", "-v7.3");
     end
 
     fprintf("Result: PASS=%d, FAIL=%d, ERROR=%d\n", ...

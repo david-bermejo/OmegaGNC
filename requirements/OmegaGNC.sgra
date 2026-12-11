@@ -70,6 +70,12 @@ ELEMENTS:
   - TITLE: EVALUATOR
     TYPE: String
     REQUIRED: True
+  - TITLE: SAMPLES
+    TYPE: String
+    REQUIRED: False
+  - TITLE: SEED
+    TYPE: String
+    REQUIRED: False
   - TITLE: STATEMENT
     TYPE: String
     REQUIRED: True

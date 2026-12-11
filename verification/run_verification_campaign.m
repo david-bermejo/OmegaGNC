@@ -1,4 +1,6 @@
-function [results, db, rvm, coverage, summary, runFolder] = run_verification_campaign()
+function [results, db, rvm, coverage, summary, runFolder] = run_verification_campaign(testIDs)
+    % With no argument run the entire specification; explicit IDs run a subset.
+    fullCampaign = nargin == 0;
     project = currentProject;
     root = project.RootFolder;
     assert_saved_configuration();
@@ -37,13 +39,35 @@ function [results, db, rvm, coverage, summary, runFolder] = run_verification_cam
     assert(ok, "%s", message);
     db = import_requirements(filename);
 
-    reports = cell(height(db.tests), 1);
-    evidenceFiles = strings(height(db.tests), 1);
-    for i = 1:height(db.tests)
+    if fullCampaign
+        testIDs = db.tests.test_id;
+    else
+        testIDs = string(testIDs(:));
+        assert(~isempty(testIDs) && all(~ismissing(testIDs)) && ...
+            all(ismember(testIDs, db.tests.test_id)), "Invalid test selection.");
+        assert(numel(unique(testIDs)) == numel(testIDs), "Duplicate test selection.");
+    end
+    selected = db.tests(ismember(db.tests.test_id, testIDs), :);
+    % Archive the static dependency index under the same evidence manifest.
+    % Failure does not prevent verification, but blocks selective planning.
+    try
+        [dependencyIndex, ~, ~, dependencySeeds] = assess_test_dependencies(db);
+        save(fullfile(runFolder, "dependencies.mat"), ...
+            "dependencyIndex", "dependencySeeds");
+    catch ME
+        warning("OmegaGNC:DependencySnapshot", ...
+            "Dependency snapshot unavailable: %s", ME.message);
+        dependencyFile = fullfile(runFolder, "dependencies.mat");
+        if isfile(dependencyFile), delete(dependencyFile); end
+    end
+    assert_saved_configuration();
+    reports = cell(height(selected), 1);
+    evidenceFiles = strings(height(selected), 1);
+    for i = 1:height(selected)
         % Use generated filenames, not unvalidated requirement identifiers.
         evidenceFiles(i) = "tests/" + compose("test_%04d.mat", i);
         evidenceFile = fullfile(runFolder, evidenceFiles(i));
-        reports{i} = run_test_case(db, db.tests.test_id(i), evidenceFile);
+        reports{i} = run_test_case(db, selected.test_id(i), evidenceFile);
     end
 
     if isempty(reports)
@@ -58,7 +82,7 @@ function [results, db, rvm, coverage, summary, runFolder] = run_verification_cam
         results = vertcat(reports{:});
     end
 
-    testEvidence = table(db.tests.test_id, evidenceFiles, ...
+    testEvidence = table(selected.test_id, evidenceFiles, ...
         'VariableNames', {'test_id', 'evidence_file'});
     rvm = build_rvm(db, results);
     [coverage, summary] = assess_coverage(db, rvm);
@@ -66,7 +90,8 @@ function [results, db, rvm, coverage, summary, runFolder] = run_verification_cam
 
     finished_utc = datetime("now", TimeZone="UTC");
     save(fullfile(runFolder, "campaign.mat"), "results", "db", "rvm", ...
-        "coverage", "summary", "testEvidence", "started_utc", "finished_utc", "-v7.3");
+        "coverage", "summary", "testEvidence", "started_utc", "finished_utc", ...
+        "fullCampaign", "testIDs", "-v7.3");
     writetable(testEvidence, fullfile(runFolder, "test_evidence.csv"));
     reportFile = export_verification_report(db, results, rvm, coverage, summary, ...
         fullfile(runFolder, "Verification_Report.xlsx"));
@@ -82,12 +107,14 @@ function [results, db, rvm, coverage, summary, runFolder] = run_verification_cam
 
     % Keep the familiar latest report; failure here cannot erase evidence.
     latest = fullfile(folder, "Verification_Report.xlsx");
-    [ok, message] = copyfile(reportFile, latest, 'f');
-    if ~ok
-        warning("OmegaGNC:LatestReport", "Could not refresh latest report: %s", message);
+    if fullCampaign
+        [ok, message] = copyfile(reportFile, latest, 'f');
+        if ~ok
+            warning("OmegaGNC:LatestReport", "Could not refresh latest report: %s", message);
+        end
     end
     fprintf("\nVerification campaign completed.\n");
-    fprintf("Test cases: %d\n", height(db.tests));
+    fprintf("Test cases executed: %d/%d\n", height(selected), height(db.tests));
     fprintf("PASS: %d, FAIL: %d, ERROR: %d\n", ...
         nnz(results.passed), nnz(results.status == "FAIL"), nnz(results.status == "ERROR"));
     fprintf("Evidence: %s\n", runFolder);

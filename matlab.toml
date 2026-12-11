@@ -15,11 +15,14 @@ path = [
     "simulator/dynamics",
     "simulator/environment",
     "simulator/sensors",
-    "tests",
     "verification/criteria",
     "verification/metrics",
     "verification",
     "tools",
+]
+
+test = [
+    "tests",
 ]
 
 [simulink]

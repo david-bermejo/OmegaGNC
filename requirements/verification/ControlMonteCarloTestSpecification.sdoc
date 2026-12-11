@@ -1,0 +1,23 @@
+[DOCUMENT]
+TITLE: Control Monte Carlo Test Specification
+
+[GRAMMAR]
+IMPORT_FROM_FILE: @omegagnc
+
+[TEST_CASE]
+UID: TC-CTL-003
+TITLE: Attitude control Monte Carlo under parameter dispersion
+PURPOSE: Verification
+MODEL: GNC_Simulator
+SCENARIO: scenario_control_monte_carlo
+EVALUATOR: assess_attitude_control
+SAMPLES: 50
+SEED: 42
+STATEMENT: Evaluate empirical settling time and sampled peak torque across independent uniform inertia and initial angular rate dispersions at the nominal control frequency. This is a draft demonstration test, not a population confidence claim.
+RELATIONS:
+- TYPE: Parent
+  VALUE: VC-CTL-005
+  ROLE: Evaluates
+- TYPE: Parent
+  VALUE: VC-CTL-006
+  ROLE: Evaluates

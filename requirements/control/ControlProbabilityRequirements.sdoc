@@ -1,0 +1,29 @@
+[DOCUMENT]
+TITLE: Control Probabilistic Requirements Specification
+
+[GRAMMAR]
+IMPORT_FROM_FILE: @omegagnc
+
+[REQUIREMENT]
+UID: AOCS-PERF-007
+STATUS: Draft
+CATEGORY: Performance
+VERIFICATION: Simulation
+TITLE: Probability of nominal attitude settling
+STATEMENT: Under the specified joint Gaussian initial angle and angular rate distribution (zero means, standard deviations 0.005 rad and 0.01 rad/s, correlation 0.6), with all other nominal conditions fixed, the probability of settling within 6 seconds of the unit step using the 2 percent settling band shall be at least 0.95. Demonstrate using a one-sided 95 percent Clopper-Pearson lower confidence bound and a fixed independent sample count.
+RELATIONS:
+- TYPE: Parent
+  VALUE: GNC-001
+  ROLE: Derives
+
+[CRITERION]
+UID: VC-CTL-007
+METRIC: settling_success_probability_lcb95
+OPERATOR: >=
+LIMIT: 0.95
+UNIT: 1
+STATEMENT: Evaluate the one-sided 95 percent lower confidence bound for the Bernoulli event defined by settling within 6 seconds. A non-settling response is a failed trial. Simulation or evaluation errors invalidate the test.
+RELATIONS:
+- TYPE: Parent
+  VALUE: AOCS-PERF-007
+  ROLE: Verifies

@@ -1,0 +1,53 @@
+[DOCUMENT]
+TITLE: Control Robustness Requirements Specification
+
+[GRAMMAR]
+IMPORT_FROM_FILE: @omegagnc
+
+[REQUIREMENT]
+UID: AOCS-PERF-005
+STATUS: Draft
+CATEGORY: Performance
+VERIFICATION: Simulation
+TITLE: Attitude settling time under parameter dispersion
+STATEMENT: In the specified independent uniform dispersions of inertia (8 to 12 kg*m^2) and initial angular rate (-0.01 to 0.01 rad/s), at least 95 percent of the sampled nominal step responses shall settle within 8 seconds using the 2 percent settling band. The empirical sample fraction is not a confidence guarantee for the population.
+RELATIONS:
+- TYPE: Parent
+  VALUE: GNC-001
+  ROLE: Derives
+
+[CRITERION]
+UID: VC-CTL-005
+METRIC: settling_time_p95
+OPERATOR: <=
+LIMIT: 8
+UNIT: s
+STATEMENT: Verify the empirical 95th percentile using the nearest-rank definition over all Monte Carlo samples. Nonfinite measurements invalidate the percentile.
+RELATIONS:
+- TYPE: Parent
+  VALUE: AOCS-PERF-005
+  ROLE: Verifies
+
+[REQUIREMENT]
+UID: AOCS-PERF-006
+STATUS: Draft
+CATEGORY: Performance
+VERIFICATION: Simulation
+TITLE: Sampled maximum control torque under dispersion
+STATEMENT: No simulated sample in the specified inertia and initial angular rate Monte Carlo test shall exceed an absolute commanded control torque of 15 N*m.
+RELATIONS:
+- TYPE: Parent
+  VALUE: GNC-001
+  ROLE: Derives
+
+[CRITERION]
+UID: VC-CTL-006
+METRIC: peak_torque_max
+OPERATOR: <=
+LIMIT: 15
+UNIT: N*m
+STATEMENT: Verify the largest peak torque across all Monte Carlo samples.
+RELATIONS:
+- TYPE: Parent
+  VALUE: AOCS-PERF-006
+  ROLE: Verifies
