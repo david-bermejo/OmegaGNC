@@ -74,6 +74,10 @@ function report = run_test_case(db, testID, evidenceFile, executionOptions)
         report.error_message = strings(height(report), 1);
 
     catch ME
+        % Cancellation is a campaign control action, not an ERROR verdict.
+        if strcmp(ME.identifier,'Engineering:Campaign:Cancelled')
+            rethrow(ME);
+        end
         error_details = string(getReport(ME, "extended", "hyperlinks", "off"));
         % Execution/configuration errors are not requirement failures.
         report = criteria;

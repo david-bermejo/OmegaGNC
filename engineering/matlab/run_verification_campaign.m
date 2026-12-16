@@ -40,6 +40,9 @@ function [results, db, rvm, coverage, summary, runFolder] = run_verification_cam
     % Without a final manifest the directory is an incomplete run.
     capture_verification_provenance(root, runFolder, "start", config);
     studio_archive_profile(runFolder,simulation_profile);
+    if ~isempty(getenv('ENGINEERING_STUDIO_CONTROL')) && strcmp(getenv('ENGINEERING_STUDIO_CANCEL_V1'),'1')
+        fprintf('STUDIO_CANCEL_SUPPORTED\n');
+    end
     if ~isempty(fieldnames(simulation_profile))
         fprintf('Explicit simulation profile: %s (unqualified; diagnostic use only).\n',simulation_profile.SimulationMode);
     end
@@ -85,19 +88,30 @@ function [results, db, rvm, coverage, summary, runFolder] = run_verification_cam
     assert_saved_configuration();
     reports = cell(height(selected), 1);
     evidenceFiles = strings(height(selected), 1);
-    for i = 1:height(selected)
-        studio_campaign_gate();
-        studio_campaign_event('test_start', struct('index',i,'id',char(selected.test_id(i)), ...
-            'samples',selected.sample_count(i)));
-        studioTestTimer = tic;
-        % Use generated filenames, not unvalidated requirement identifiers.
-        evidenceFiles(i) = "tests/" + compose("test_%04d.mat", i);
-        evidenceFile = fullfile(runFolder, evidenceFiles(i));
-        reports{i} = run_test_case(db, selected.test_id(i), evidenceFile, execution_options);
-        studio_campaign_event('test_end', struct('index',i,'seconds',toc(studioTestTimer)));
-    end
+    completedTests = 0;
+    try
+        for i = 1:height(selected)
+            studio_campaign_gate();
+            studio_campaign_event('test_start', struct('index',i,'id',char(selected.test_id(i)), ...
+                'samples',selected.sample_count(i)));
+            studioTestTimer = tic;
+            % Use generated filenames, not unvalidated requirement identifiers.
+            evidenceFiles(i) = "tests/" + compose("test_%04d.mat", i);
+            evidenceFile = fullfile(runFolder, evidenceFiles(i));
+            reports{i} = run_test_case(db, selected.test_id(i), evidenceFile, execution_options);
+            completedTests = i;
+            studio_campaign_event('test_end', struct('index',i,'seconds',toc(studioTestTimer)));
+        end
 
-    studio_campaign_gate();
+        studio_campaign_gate();
+    catch ME
+        if strcmp(ME.identifier,'Engineering:Campaign:Cancelled')
+            % No final manifest, no latest report, no official verdicts.
+            % Previously archived complete test files remain for diagnostics.
+            record_cancellation(runFolder, completedTests, height(selected));
+        end
+        rethrow(ME);
+    end
     studio_campaign_event('finalizing', struct());
     if isempty(reports)
         results = db.criteria([], :);
@@ -147,4 +161,18 @@ function [results, db, rvm, coverage, summary, runFolder] = run_verification_cam
     fprintf("PASS: %d, FAIL: %d, ERROR: %d\n", ...
         nnz(results.passed), nnz(results.status == "FAIL"), nnz(results.status == "ERROR"));
     fprintf("Evidence: %s\n", runFolder);
+end
+
+function record_cancellation(runFolder, completedTests, plannedTests)
+    record = struct('schema_version',1,'state','CANCELLED', ...
+        'completed_tests',completedTests,'planned_tests',plannedTests, ...
+        'cancelled_utc',char(datetime('now','TimeZone','UTC','Format',"yyyy-MM-dd'T'HH:mm:ss.SSS'Z'")));
+    filename = fullfile(runFolder,'cancelled.json');
+    fid = fopen(filename,'w','n','UTF-8');
+    assert(fid>=0,'Engineering:Campaign:CancellationRecordFailed','Cannot write cancellation record.');
+    closeFile = onCleanup(@() fclose(fid)); %#ok<NASGU>
+    payload = jsonencode(record);
+    assert(fprintf(fid,'%s\n',payload)==strlength(string(payload))+1, ...
+        'Engineering:Campaign:CancellationRecordFailed','Cannot write complete cancellation record.');
+    fprintf('Cancelled evidence directory (incomplete): %s\n',runFolder);
 end
