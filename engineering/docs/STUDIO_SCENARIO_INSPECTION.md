@@ -1,0 +1,5 @@
+# Scenario inspection
+
+`inspect_test_scenario(test)` projects the configuration returned by one normalized test's declared scenario into a bounded read-only display report. It does not evaluate the simulation adapter, sample uncertainties, run Simulink or validate the configuration. The returned values are not proof of effective block parameters or evidence from a simulation. Monte Carlo declarations use the original fields, including the correlation matrix; no distributions or units are inferred. Inspect trusted scenario functions only: arbitrary code can have side effects. RNG is restored on completion or error; Monte Carlo scenario initialization uses the test seed as the runner does.
+
+`export_scenario_inspection(testID,folder)` performs a fresh StrictDoc export and import with the existing framework, then writes a transient JSON report under the caller's directory. No persistent parameter store is created. Native MATLAB/Simulink editors remain authoritative. Large arrays and objects are intentionally summarized; use the native tools for their contents.
