@@ -1,7 +1,18 @@
 # Campaign phase telemetry and dependency snapshot
 
-Apply to the consolidated 2026-12-16 OmegaGNC baseline plus the campaign cancellation patch. The Studio 0.7.2 patch adds separate `STUDIO_PHASE:` and `STUDIO_PLAN_TEST:` lines. Version-1 sample telemetry is unchanged. Normal MATLAB invocation has no extra telemetry.
+Studio phase and test-plan messages remain unchanged. Version-1 sample
+telemetry is unchanged. Normal MATLAB invocation has no extra Studio telemetry.
 
-`ENGINEERING_STUDIO_DEPENDENCY_SNAPSHOT=off` is honored only with the Studio control directory environment set. The default is `on`, preserving the existing full dependency analysis. Explicit opt-out does not change model parameters, test selection, simulation mode, RNG, criteria or verdicts. It omits `dependencies.mat`; the existing selective reverification planner treats the historical index as unavailable and recommends execution rather than assuming evidence reuse. The requested setting and observed state (`CAPTURED`, `SKIPPED`, `UNAVAILABLE`) are recorded in the archived MAT metadata covered by the final manifest. A skipped snapshot is not the same as a qualified reusable dependency analysis.
+Dependency analysis is opt-in. Studio sends `ENGINEERING_STUDIO_DEPENDENCY_SNAPSHOT`
+(on/off) with a control directory. Without an explicit request the default is
+OFF. MATLAB clients can pass `struct('DependencySnapshot',true)` in campaign
+options. Contradictory settings fail before execution. See
+DEPENDENCY_PERFORMANCE.md for native graph inspection and planning.
 
-The full analysis currently calls `updateDependencies(project, ReanalyzeAll=true, AnalyzeModelParameters=true)`. No changes were made to that algorithm. Phase timings are observed by Studio, not persisted as official evidence. Verify in MATLAB with and without the snapshot and inspect the resulting campaign metadata and manifests. The phase helper has a unit test; MATLAB runtime validation remains pending.
+No dependency refresh occurs on ordinary runs; `dependencies.mat` is omitted.
+The archived metadata preserves `dependency_snapshot_requested` and observed
+state (CAPTURED, SKIPPED, UNAVAILABLE) under the final manifest. Source hashes,
+criteria, simulation settings and results are unchanged. Selective planning
+requires a suitable historical full-refresh snapshot and a current refresh.
+
+Phase timings are observed by Studio, not persisted as official evidence.

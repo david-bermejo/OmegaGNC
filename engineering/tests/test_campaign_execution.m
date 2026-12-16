@@ -17,6 +17,42 @@ function testInvalidOptions(testCase)
     verifyError(testCase,@() normalize_campaign_execution(struct('FastRestart',true)), ...
         'Engineering:Campaign:InvalidOptions');
 end
+function testDependencySnapshotOptions(testCase)
+    opts=normalize_campaign_execution(struct('DependencySnapshot',true));
+    verifyTrue(testCase,opts.DependencySnapshot);
+    verifyEqual(testCase,opts.MonteCarloWorkers,1);
+    for value={1,"on",[true false]}
+        verifyError(testCase,@() normalize_campaign_execution(struct('DependencySnapshot',value{1})), ...
+            'Engineering:Campaign:InvalidOptions');
+    end
+end
+
+function testDependencySnapshotPolicy(testCase)
+    oldControl=getenv('ENGINEERING_STUDIO_CONTROL');
+    oldSetting=getenv('ENGINEERING_STUDIO_DEPENDENCY_SNAPSHOT');
+    restore=onCleanup(@() restore_dependency_environment(oldControl,oldSetting)); %#ok<NASGU>
+    setenv('ENGINEERING_STUDIO_CONTROL','');
+    setenv('ENGINEERING_STUDIO_DEPENDENCY_SNAPSHOT','on');
+    verifyFalse(testCase,campaign_dependency_snapshot_requested());
+    verifyTrue(testCase,campaign_dependency_snapshot_requested(struct('DependencySnapshot',true)));
+    setenv('ENGINEERING_STUDIO_CONTROL',tempdir);
+    verifyTrue(testCase,campaign_dependency_snapshot_requested());
+    verifyError(testCase,@() campaign_dependency_snapshot_requested(struct('DependencySnapshot',false)), ...
+        'Engineering:Campaign:InvalidOptions');
+    setenv('ENGINEERING_STUDIO_DEPENDENCY_SNAPSHOT','off');
+    verifyFalse(testCase,campaign_dependency_snapshot_requested());
+    setenv('ENGINEERING_STUDIO_DEPENDENCY_SNAPSHOT','');
+    verifyFalse(testCase,campaign_dependency_snapshot_requested());
+    setenv('ENGINEERING_STUDIO_DEPENDENCY_SNAPSHOT','unknown');
+    verifyError(testCase,@() campaign_dependency_snapshot_requested(), ...
+        'Engineering:Campaign:InvalidOptions');
+end
+
+function restore_dependency_environment(control,setting)
+    setenv('ENGINEERING_STUDIO_CONTROL',control);
+    setenv('ENGINEERING_STUDIO_DEPENDENCY_SNAPSHOT',setting);
+end
+
 function testSeedWrap(testCase)
     verifyEqual(testCase,mc_sample_seed(42,1),43);
     verifyEqual(testCase,mc_sample_seed(2^32-1,1),0);

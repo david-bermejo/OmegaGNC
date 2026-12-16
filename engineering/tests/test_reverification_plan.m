@@ -45,6 +45,20 @@ function testSemanticAndEnvironment(testCase)
     verifyEqual(testCase,plan.action,["RUN";"RUN"]);
 end
 
+function testDerivedCachesAreNotSourceDependencies(testCase)
+    [ids,index,audit,results] = fixture();
+    cache = index(1,:);
+    cache.artifact = "generated/cache/model.slxc";
+    cache.file = cache.artifact;
+    cache.scope = "Generated";
+    cache.status = "DERIVED_CACHE";
+    plan=build_reverification_plan(ids,[index;cache],index,audit,results,true);
+    verifyEqual(testCase,plan.action,["REVIEW";"REVIEW"]);
+    cache.status = "FOUND"; % Other generated dependencies remain conservative.
+    plan=build_reverification_plan(ids,[index;cache],[index;cache],audit,results,true);
+    verifyEqual(testCase,plan.action,["RUN";"REVIEW"]);
+end
+
 function [ids,index,audit,results] = fixture()
     ids = ["TC-1";"TC-2"];
     test_id = ids([1 2 2]);

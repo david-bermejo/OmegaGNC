@@ -1,75 +1,71 @@
-# Incremental dependency analysis
+# Native dependency analysis, outside the ordinary campaign path
 
-Requires the consolidated framework with cancellation (Studio 0.6.5).
-This patch also includes the Phase Timing Patch (Studio 0.7.2).
-No Studio changes or additional dependencies are required. No simulation or
-acceptance algorithm changes are made. Dependency indexes remain advisory.
+MATLAB owns the technical graph and its persistent GraphML cache. No second
+cache, graph serializer, fingerprint system, external analyzer or toolbox is
+required. The test/role index is a projection of `currentProject.Dependencies`
+using native `bfsearch`. It is rebuilt from the declared model, scenario,
+evaluator and adapter seeds, not stored as a reusable current graph.
 
-## Configure the native persistent cache (MATLAB R2026b)
+## Run and inspect independently
 
-Close the project. In `matlab.toml`, add the following table (or update the
-existing table, do not duplicate it):
-
-```toml
-[project.dependency-analyzer]
-cache-file = "generated/dependencycache.graphml"
+```matlab
+run_verification_campaign("TC-CTL-001"); % no dependency refresh (default)
+[index,G,db,seeds,analysis] = assess_test_dependencies([], "existing");
+[index,G,db,seeds,analysis] = assess_test_dependencies([], "full");
 ```
 
-Create `generated` before reopening the project. It is ignored by the existing
-OmegaGNC `.gitignore`; verify with `git check-ignore generated/dependencycache.graphml`.
-Do not commit the cache or share it across unrelated projects/releases. The
-first native analysis may still be a full analysis. MATLAB owns cache
-invalidation, including analysis option changes. The framework does not reuse
-archived indexes as current dependencies. If source discovery or environment
-changes produce suspicious results, run a full scan and compare before using
-impact planning; the static graph cannot prove a test unaffected.
+`existing` (also the default for `assess_test_dependencies`) reads the native
+graph without updating it; `analysis.freshness` is UNKNOWN. A missing or
+incomplete graph is not silently refreshed. `incremental` explicitly calls
+MATLAB's incremental analyzer. `full` requests a fresh native analysis with
+model parameters enabled. REFRESHED means a refresh was requested and returned
+successfully, not that static analysis proves all dynamic dependencies.
 
-The `matlab.toml` edit is intentionally manual so local path settings are
-preserved. For projects with another artifacts location, choose an equivalent
-ignored cache path. Legacy XML projects can set Dependency Cache File in
-MATLAB Project settings instead.
+The native graph remains unchanged, including generated artifacts. The index
+classifies dependencies under the configured artifacts directory as Generated.
+Only existing `.slxc` non-entry nodes are classified DERIVED_CACHE and ignored
+for source-impact comparison. Other generated and missing dependencies retain
+conservative treatment. The framework does not edit the models or graph.
+
+## Establish a historical dependency snapshot when needed
+
+```matlab
+[~,~,~,~,~,runFolder] = run_verification_campaign([], ...
+    struct('DependencySnapshot',true));
+[plan,details] = plan_reverification(runFolder);
+```
+
+The explicit snapshot refreshes the native graph before simulations and records
+its index and analysis metadata under the existing evidence manifest. Ordinary
+runs omit the snapshot, but retain Git/source hashes, specification, results,
+criteria, reports and manifests. A skipped snapshot means no selective
+reverification baseline; it does not change verification criteria or verdicts.
+A standalone analysis is advisory, not a way to attach new evidence to old runs.
+
+Planning refreshes dependencies only if a suitable historical snapshot exists.
+It checks historical integrity, tool/environment identity and source stability
+using the existing audit, including a recheck after refresh. Without a usable
+snapshot it recommends all tests without invoking the analyzer. Legacy snapshots
+without the new full-refresh metadata (including the abandoned custom cache)
+are conservatively ineligible. A REVIEW recommendation never authorizes reuse.
+Do not edit source files, paths or model parameters while analyzing or running.
+
+## Native cache setup (optional, MATLAB R2026b)
+
+Keep the existing `[project.dependency-analyzer]` table in `matlab.toml`, with
+`cache-file = "generated/dependencycache.graphml"` (or an equivalent ignored
+path). This is managed by MATLAB. No change to the user's TOML is needed.
 
 ## Measurement
 
-With no concurrent project edits or analyses, run:
+`benchmark_dependency_analysis()` performs one explicit full scan and two
+reads of the existing graph using the same requirements export, reports native
+refresh, graph read, seed and index timings, and checks index equality.
+`assess_test_dependencies([], "existing")` avoids any requested refresh.
+`benchmark_dependency_index()` is the unchanged synthetic scale benchmark.
 
-```matlab
-assertSuccess(runtests('test_test_dependencies.m'));
-report = benchmark_dependency_analysis();
-```
+References: https://www.mathworks.com/help/matlab/ref/matlab.project.project.updatedependencies.html
+and https://www.mathworks.com/help/matlab/ref/digraph.bfsearch.html
 
-The benchmark exports requirements once, forces a full scan, then performs two
-incremental scans, and asserts equality of the complete per-role indexes.
-It reports native scan, seed resolution and indexing separately. It does not
-include StrictDoc export time or MATLAB startup. For a cross-session check,
-close/reopen MATLAB (do not delete the cache) and run `assess_test_dependencies()`
-again. Inspect `currentProject().DependencyCacheFile` and whether the file exists.
-Also compare after editing a tracked model/configuration in a disposable worktree.
-For a deliberate refresh: `assess_test_dependencies([], "full")`.
-
-The campaign snapshot includes `dependencyAnalysis` in `dependencies.mat`,
-recording the requested mode (not a claim of cache hit), timings, graph size,
-and actual BFS count. The previous index and seed fields are unchanged. Studio's
-existing phase telemetry and logs show the time spent on the dependency phase.
-
-## Complexity
-
-A traversal is performed once per distinct resolved entry node rather than
-once per seed; file existence checks for graph nodes only cover the reachable
-union. Final index materialization remains proportional to the number of
-(test, role, artifact) relationships, as required by the existing evidence schema.
-The analyzer itself is still native MATLAB. Full scanning of project files may
-remain costly. Inspect the size of the native graph/project file list if warm
-scans remain slow, in particular whether environments or generated outputs
-are being scanned. Do not remove real model dependencies to improve timing.
-
-MathWorks API references:
-- https://www.mathworks.com/help/matlab/ref/matlab.project.project.updatedependencies.html
-- https://www.mathworks.com/help/matlab/ref/matlab.toml.html
-- https://www.mathworks.com/help/simulink/ug/project-ci-jenkins.html
-
-For synthetic scaling independent of the native analyzer, run
-`benchmark_dependency_index()`. It checks exact row and traversal counts for
-100, 500 and 1000 tests sharing four entry points in a 64-node graph. The last
-case materializes 250,000 per-role rows while doing only four BFS traversals.
-This is not a benchmark of Simulink or a real industrial project.
+The explicit opt-in snapshot is available in Studio 0.7.3. A dedicated native
+analysis/baseline workspace is a future UI increment, not part of this patch.

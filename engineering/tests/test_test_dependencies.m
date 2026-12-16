@@ -104,6 +104,29 @@ function testEmptyAndDuplicateSeeds(testCase)
     verifyEqual(testCase,stats.graph_traversals,0);
 end
 
+function testGeneratedCompilationCacheClassification(testCase)
+    root=string(tempname); mkdir(root);
+    cleanup=onCleanup(@() rmdir(root,'s')); %#ok<NASGU>
+    artifacts=fullfile(root,"output"); mkdir(artifacts);
+    a=fullfile(root,"model.slx");
+    cache=fullfile(artifacts,"model.slxc");
+    generated=fullfile(artifacts,"runtime.m");
+    other=fullfile(root,"tracked.slxc");
+    for f=[a,cache,generated,other]
+        fid=fopen(f,'w'); assert(fid>=0); fclose(fid);
+    end
+    G=digraph([1 1 1],[2 3 4],[],cellstr([a;cache;generated;other]));
+    seeds=table("TC-1","Model","model",a, ...
+        'VariableNames',{'test_id','role','entry_point','file'});
+    index=build_test_dependency_index(G,seeds,root,artifacts);
+    verifyEqual(testCase,index.scope(index.file==cache),"Generated");
+    verifyEqual(testCase,index.status(index.file==cache),"DERIVED_CACHE");
+    verifyEqual(testCase,index.status(index.file==generated),"FOUND");
+    verifyEqual(testCase,index.scope(index.file==generated),"Generated");
+    verifyEqual(testCase,index.scope(index.file==other),"Project");
+    verifyEmpty(testCase,find_dependency_impact(index,"output/model.slxc"));
+end
+
 function cleanup_two(a,b)
     rmdir(a,'s'); rmdir(b,'s');
 end

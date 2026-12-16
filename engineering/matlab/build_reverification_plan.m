@@ -15,6 +15,10 @@ function [plan, details] = build_reverification_plan(testIDs, oldIndex, newIndex
         return
     end
     files = replace(string(audit.changed_files(:)),"\","/");
+    % Only explicitly classified, non-entry compilation caches are omitted.
+    % Unknown/generated source dependencies still require engineering review.
+    oldIndex = oldIndex(~(oldIndex.scope=="Generated" & oldIndex.status=="DERIVED_CACHE"),:);
+    newIndex = newIndex(~(newIndex.scope=="Generated" & newIndex.status=="DERIVED_CACHE"),:);
     combined = [oldIndex;newIndex];
     details.technical_candidates = find_dependency_impact(combined,files);
     details.semantic_candidates = string(audit.impact.candidate_tests(:));

@@ -18,13 +18,7 @@ function [results, db, rvm, coverage, summary, runFolder] = run_verification_cam
         simulation_profile=studio_campaign_profile(execution_options.SimulationProfile,execution_options.MonteCarloWorkers);
     end
     studio_campaign_phase('configuration');
-    dependencySetting = string(getenv('ENGINEERING_STUDIO_DEPENDENCY_SNAPSHOT'));
-    if isempty(getenv('ENGINEERING_STUDIO_CONTROL')) || strlength(dependencySetting)==0
-        dependencySetting="on";
-    end
-    assert(ismember(dependencySetting,["on","off"]), ...
-        'Engineering:Campaign:InvalidOptions','Invalid dependency snapshot setting.');
-    dependency_snapshot_requested = dependencySetting=="on";
+    dependency_snapshot_requested = campaign_dependency_snapshot_requested(execution_options);
     project = currentProject;
     root = project.RootFolder;
     config = engineering_project_config(root);
@@ -97,7 +91,7 @@ function [results, db, rvm, coverage, summary, runFolder] = run_verification_cam
         studio_campaign_phase('dependencies');
         dependency_snapshot_state = "UNAVAILABLE";
         try
-            [dependencyIndex, ~, ~, dependencySeeds, dependencyAnalysis] = assess_test_dependencies(db);
+            [dependencyIndex, ~, ~, dependencySeeds, dependencyAnalysis] = assess_test_dependencies(db,"full",config);
             save(fullfile(runFolder, "dependencies.mat"), ...
                 "dependencyIndex", "dependencySeeds", "dependencyAnalysis");
         catch ME
@@ -107,7 +101,7 @@ function [results, db, rvm, coverage, summary, runFolder] = run_verification_cam
             if isfile(dependencyFile), delete(dependencyFile); end
         end
     else
-        fprintf('Dependency snapshot explicitly skipped. Selective reverification is unavailable for this run.\n');
+        fprintf('Dependency analysis skipped (default). No selective reverification baseline for this run.\n');
     end
     % Keep the choice in hashed campaign metadata; absence of dependencies.mat
     % continues to block dependency-based historical planning.

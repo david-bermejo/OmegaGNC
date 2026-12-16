@@ -1,7 +1,8 @@
-function [index, stats] = build_test_dependency_index(G, seeds, root)
+function [index, stats] = build_test_dependency_index(G, seeds, root, artifacts)
 %BUILD_TEST_DEPENDENCY_INDEX Expand entry points in a native dependency graph.
 % Edges point from dependent to required file. Preserve per-role rows and
 % the original ordering, but traverse each distinct resolved node only once.
+    if nargin < 4, artifacts = ""; end
     columns = {'test_id','role','entry_point','artifact','scope','status','file'};
     names = strings(0,1);
     if numnodes(G) > 0, names = string(G.Nodes.Name); end
@@ -76,6 +77,19 @@ function [index, stats] = build_test_dependency_index(G, seeds, root)
         matrix = vertcat(blocks{:});
     end
     index = unique(array2table(matrix,'VariableNames',columns),'rows','stable');
+    % Only known Simulink build-cache files below the configured output tree
+    % are excluded from source impact. Preserve the rows for diagnostics;
+    % other generated dependencies remain conservative, not silently ignored.
+    if strlength(string(artifacts)) > 0
+        prefix = strip(path_key(artifacts),'right','/') + "/";
+        inOutputs = startsWith(path_key(index.file),prefix);
+        index.scope(inOutputs & index.scope=="Project") = "Generated";
+        entryFiles = string(seeds.file(:));
+        isEntry = ismember(path_key(index.file),path_key(entryFiles));
+        cache = inOutputs & endsWith(path_key(index.file),".slxc",IgnoreCase=true) & ...
+            ~isEntry & index.status=="FOUND";
+        index.status(cache) = "DERIVED_CACHE";
+    end
     stats = struct('seed_count',height(seeds),'unique_seed_files',numel(uniqueFiles), ...
         'graph_nodes',numnodes(G),'graph_edges',numedges(G), ...
         'graph_traversals',walks,'reachable_nodes',nnz(reached), ...
