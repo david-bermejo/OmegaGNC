@@ -1,4 +1,4 @@
-function report = inspect_test_scenario(test)
+function [report,cfg] = inspect_test_scenario(test)
 %INSPECT_TEST_SCENARIO Read-only projection of a declared test's scenario.
 % This is the configuration before the simulation adapter and MC sampling,
 % not an inventory of resolved Simulink block parameters or run evidence.
