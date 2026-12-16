@@ -37,6 +37,7 @@ function report = inspect_test_scenario(test)
         visit(cfg,"<scenario>",1,false);
     end
     rows=rows(1:n); groups=groups(1:n);
+    report.dispersions = scenario_dispersion_summary(cfg);
     if any(~groups), report.parameters = rows(~groups); end
     if any(groups), report.uncertainties = rows(groups); end
     % MATLAB encodes a scalar struct as an object, and an empty struct as [].
@@ -69,11 +70,11 @@ function text = preview(value)
     if isempty(value)
         text="(empty)";
     elseif (isnumeric(value)||islogical(value)) && isscalar(value) && ~isobject(value)
-        if isfloat(value), text=string(mat2str(full(value),17));
+        if isfloat(value), text=string(mat2str(full(value),12));
         elseif islogical(value), text=string(value);
         else, text=string(value); end
     elseif (isnumeric(value)||islogical(value)) && ismatrix(value) && numel(value)<=64 && ~isobject(value) && ~issparse(value)
-        if isfloat(value)||islogical(value), text=string(mat2str(value,17));
+        if isfloat(value)||islogical(value), text=string(mat2str(value,12));
         else, text="(array; inspect in MATLAB)"; end
     elseif ischar(value) && isrow(value)
         text=string(value(1:min(end,1024)));

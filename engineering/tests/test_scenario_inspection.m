@@ -12,7 +12,7 @@ function testProjection(testCase)
     verifyEqual(testCase,report.sample_count,50);
     verifyEqual(testCase,report.scenario_source,string(which('fixture_scenario_inspection')));
     paths=[report.parameters.path];
-    verifyEqual(testCase,str2double(report.parameters(paths=="initial.theta").preview),expected.initial.theta);
+    verifyEqual(testCase,str2double(report.parameters(paths=="initial.theta").preview),expected.initial.theta,"AbsTol",1e-12);
     verifyEqual(testCase,report.parameters(paths=="large").dimensions,"100 x 100");
     verifyEqual(testCase,report.parameters(paths=="large").preview,"(inspect in MATLAB)");
     verifyEqual(testCase,numel(report.uncertainties),9);
