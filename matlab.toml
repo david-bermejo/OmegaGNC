@@ -18,11 +18,11 @@ path = [
     "verification/criteria",
     "verification/metrics",
     "verification",
-    "tools",
+    "engineering/matlab",
 ]
 
 test = [
-    "tests",
+    "engineering/tests",
 ]
 
 [simulink]
