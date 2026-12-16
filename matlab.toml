@@ -25,6 +25,9 @@ test = [
     "engineering/tests",
 ]
 
+[project.dependency-analyzer]
+cache-file = "generated/dependencycache.graphml"
+
 [simulink]
 cache-folder = "generated/cache"
 codegen-folder = "generated/code"

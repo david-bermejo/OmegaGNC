@@ -1,69 +1,97 @@
-function index = build_test_dependency_index(G, seeds, root)
+function [index, stats] = build_test_dependency_index(G, seeds, root)
 %BUILD_TEST_DEPENDENCY_INDEX Expand entry points in a native dependency graph.
-% Graph direction: dependent file -> required file (MATLAB Project API).
-% Keep separate rows for different seed roles to explain each dependency.
+% Edges point from dependent to required file. Preserve per-role rows and
+% the original ordering, but traverse each distinct resolved node only once.
+    columns = {'test_id','role','entry_point','artifact','scope','status','file'};
     names = strings(0,1);
-    if numnodes(G) > 0
-        names = string(G.Nodes.Name);
-    end
+    if numnodes(G) > 0, names = string(G.Nodes.Name); end
+    names = names(:);
     keys = path_key(names);
-    index = table('Size',[0 7], ...
-        'VariableTypes', repmat({'string'},1,7), ...
-        'VariableNames', {'test_id','role','entry_point','artifact', ...
-        'scope','status','file'});
+    [uniqueKeys,~,groups] = unique(keys);
+    counts = zeros(0,1);
+    firstNodes = zeros(0,1);
+    if ~isempty(groups)
+        counts = accumarray(groups,1);
+        firstNodes = accumarray(groups,(1:numel(groups))',[],@min);
+    end
+    files = string(seeds.file(:));
+    [uniqueFiles,~,fileGroup] = unique(files,'stable');
+    exists = isfile(uniqueFiles);
+    [matched,keyIndex] = ismember(path_key(uniqueFiles),uniqueKeys);
+    byFile = cell(numel(uniqueFiles),1);
+    byNode = cell(numel(names),1);
+    fileNode = zeros(numel(uniqueFiles),1);
+    reached = false(numel(names),1);
+    walks = 0;
+    for i = 1:numel(uniqueFiles)
+        file = uniqueFiles(i);
+        if file == "" || ~exists(i)
+            % The missing-entry artifact depends on the individual seed name.
+            continue
+        end
+        if ~matched(i) || counts(keyIndex(i)) > 1
+            status = "NOT_IN_GRAPH";
+            if matched(i), status = "AMBIGUOUS_ENTRY"; end
+            [artifact,scope] = artifact_path(file,root,true);
+            byFile{i} = [artifact,scope,status,file];
+            continue
+        end
+        node = firstNodes(keyIndex(i));
+        if isempty(byNode{node})
+            visited = bfsearch(G,node);
+            byNode{node} = visited(:);
+            reached(visited) = true;
+            walks = walks + 1;
+        end
+        fileNode(i) = node;
+    end
 
+    % Only stat reachable graph nodes; unrelated files (including large
+    % external trees) need not be inspected by the framework index.
+    reachedNames = names(reached);
+    nodeExists = isfile(reachedNames);
+    [nodeArtifact,nodeScope] = artifact_path(reachedNames,root,nodeExists);
+    nodeStatus = repmat("FOUND",numel(reachedNames),1);
+    nodeStatus(~nodeExists) = "UNRESOLVED_NODE";
+    nodeRows = [nodeArtifact,nodeScope,nodeStatus,reachedNames];
+    rowOfNode = zeros(numel(names),1);
+    rowOfNode(reached) = (1:nnz(reached))';
+    for i = find(fileNode > 0)'
+        byFile{i} = nodeRows(rowOfNode(byNode{fileNode(i)}),:);
+    end
+
+    % Assemble in contiguous blocks instead of repeatedly growing a table.
+    blocks = cell(height(seeds),1);
     for i = 1:height(seeds)
-        seed = seeds(i,:);
-        if seed.file == "" || ~isfile(seed.file)
-            index(end+1,:) = {seed.test_id,seed.role,seed.entry_point, ...
-                seed.entry_point,"Unknown","MISSING_ENTRY",seed.file};
-            continue
+        rows = byFile{fileGroup(i)};
+        if isempty(rows)
+            rows = [string(seeds.entry_point(i)),"Unknown","MISSING_ENTRY",files(i)];
         end
-        hits = find(keys == path_key(seed.file));
-        if isempty(hits)
-            append(seed,seed.file,"NOT_IN_GRAPH");
-            continue
-        elseif numel(hits) > 1
-            append(seed,seed.file,"AMBIGUOUS_ENTRY");
-            continue
-        end
-
-        % Numeric node IDs avoid case/path spelling issues during traversal.
-        % Include the entry point even if it has no outgoing edges.
-        visited = bfsearch(G,hits(1));
-        for j = 1:numel(visited)
-            file = names(visited(j));
-            if isfile(file)
-                append(seed,file,"FOUND");
-            else
-                append(seed,file,"UNRESOLVED_NODE");
-            end
-        end
+        prefix = [string(seeds.test_id(i)),string(seeds.role(i)),string(seeds.entry_point(i))];
+        blocks{i} = [repmat(prefix,size(rows,1),1),rows];
     end
-    index = unique(index,'rows','stable');
-
-    function append(seed,file,status)
-        [artifact,scope] = artifact_path(file,root);
-        index(end+1,:) = {seed.test_id,seed.role,seed.entry_point, ...
-            artifact,scope,status,file};
+    if isempty(blocks)
+        matrix = strings(0,7);
+    else
+        matrix = vertcat(blocks{:});
     end
+    index = unique(array2table(matrix,'VariableNames',columns),'rows','stable');
+    stats = struct('seed_count',height(seeds),'unique_seed_files',numel(uniqueFiles), ...
+        'graph_nodes',numnodes(G),'graph_edges',numedges(G), ...
+        'graph_traversals',walks,'reachable_nodes',nnz(reached), ...
+        'index_rows',height(index));
 end
 
-function [artifact,scope] = artifact_path(file,root)
-    % Use project-relative paths for comparison with Git provenance records.
-    file = replace(string(file),"\","/");
+function [artifact,scope] = artifact_path(file,root,exists)
+    normalized = replace(string(file),"\","/");
     root = strip(replace(string(root),"\","/"),'right','/');
     prefix = root + "/";
-    if startsWith(path_key(file),path_key(prefix))
-        artifact = extractAfter(file,strlength(prefix));
-        scope = "Project";
-    elseif isfile(file)
-        artifact = file;
-        scope = "External";
-    else
-        artifact = file;
-        scope = "Unknown";
-    end
+    inside = startsWith(path_key(normalized),path_key(prefix));
+    artifact = normalized;
+    artifact(inside) = extractAfter(normalized(inside),strlength(prefix));
+    scope = repmat("Unknown",size(normalized));
+    scope(exists) = "External";
+    scope(inside) = "Project";
 end
 
 function key = path_key(path)

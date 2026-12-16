@@ -1,11 +1,15 @@
-function [index, G, db, seeds] = assess_test_dependencies(db)
+function [index, G, db, seeds, analysis] = assess_test_dependencies(db, mode)
 %ASSESS_TEST_DEPENDENCIES Discover static dependencies per declared test.
 % The index is advisory; it does not authorize selective evidence reuse.
+    if nargin < 2, mode = "incremental"; end
+    mode = string(mode);
+    assert(isscalar(mode) && ismember(mode,["incremental","full"]), ...
+        'Engineering:Dependencies:InvalidMode','Expected incremental or full.');
     project = currentProject;
     root = string(project.RootFolder);
     assert_saved_configuration();
 
-    if nargin == 0
+    if nargin == 0 || isempty(db)
         config = engineering_project_config(root);
         folder = fullfile(config.artifacts, "dependencies");
         if ~isfolder(folder), mkdir(folder); end
@@ -16,32 +20,59 @@ function [index, G, db, seeds] = assess_test_dependencies(db)
         db = import_requirements(fullfile(files(1).folder, files(1).name));
     end
 
-    % Explicit seeds are necessary: the runner invokes scenario and evaluator
-    % functions dynamically, so a static scan of the runner is not sufficient.
-    seeds = table('Size', [0 4], ...
-        'VariableTypes', repmat({'string'},1,4), ...
-        'VariableNames', {'test_id','role','entry_point','file'});
-    for i = 1:height(db.tests)
-        t = db.tests(i,:);
-        adapter = resolve_simulation_adapter(t);
-        names = [t.model; t.scenario; t.evaluator; adapter];
-        roles = ["Model"; "Scenario"; "Evaluator"; "Adapter"];
-        paths = [model_file(t.model); string(which(char(t.scenario))); ...
-            string(which(char(t.evaluator))); string(which(char(adapter)))];
-        for j = 1:numel(roles)
-            seeds(end+1,:) = {t.test_id, roles(j), names(j), paths(j)};
-        end
+    % Resolve each distinct model/function name once. Adapter validation still
+    % runs per test, so an invalid definition cannot be hidden by caching.
+    timer = tic;
+    n = height(db.tests);
+    adapters = strings(n,1);
+    for i = 1:n
+        adapters(i) = resolve_simulation_adapter(db.tests(i,:));
     end
+    entryPoints = [string(db.tests.model),string(db.tests.scenario), ...
+        string(db.tests.evaluator),adapters];
+    resolved = strings(n,4);
+    if n > 0
+        [models,~,modelGroup] = unique(entryPoints(:,1),'stable');
+        modelPaths = strings(numel(models),1);
+        for i = 1:numel(models), modelPaths(i) = model_file(models(i)); end
+        resolved(:,1) = modelPaths(modelGroup);
+        functions = entryPoints(:,2:4);
+        [functionNames,~,functionGroup] = unique(functions(:),'stable');
+        functionPaths = strings(numel(functionNames),1);
+        for i = 1:numel(functionNames)
+            functionPaths(i) = string(which(char(functionNames(i))));
+        end
+        resolved(:,2:4) = reshape(functionPaths(functionGroup),n,3);
+    end
+    test_id = repelem(string(db.tests.test_id),4,1);
+    role = repmat(["Model";"Scenario";"Evaluator";"Adapter"],n,1);
+    entry_point = reshape(entryPoints.',[],1);
+    file = reshape(resolved.',[],1);
+    seeds = table(test_id,role,entry_point,file);
+    seed_seconds = toc(timer);
 
-    % Native dependency analysis, including expressions in block parameters.
-    % Generated-code traceability is deliberately not enabled.
-    updateDependencies(project, ReanalyzeAll=true, AnalyzeModelParameters=true);
+    % MATLAB owns invalidation of its native dependency cache. A full scan
+    % remains available for baseline qualification or troubleshooting.
+    timer = tic;
+    if mode == "full"
+        updateDependencies(project, ReanalyzeAll=true, AnalyzeModelParameters=true);
+    else
+        updateDependencies(project, AnalyzeModelParameters=true);
+    end
     G = project.Dependencies;
-    index = build_test_dependency_index(G, seeds, root);
+    native_seconds = toc(timer);
+    timer = tic;
+    [index, stats] = build_test_dependency_index(G, seeds, root);
+    index_seconds = toc(timer);
     assert_saved_configuration();
+    analysis = struct('schema_version',1,'requested_mode',mode, ...
+        'analyze_model_parameters',true,'seed_seconds',seed_seconds, ...
+        'native_seconds',native_seconds,'index_seconds',index_seconds, ...
+        'matlab_version',version,'stats',stats);
+    fprintf('Dependencies (%s): native %.3f s | seeds %.3f s | index %.3f s | %d nodes | %d edges | %d traversals for %d seeds | %d rows\n', ...
+        mode,native_seconds,seed_seconds,index_seconds,stats.graph_nodes, ...
+        stats.graph_edges,stats.graph_traversals,stats.seed_count,stats.index_rows);
 
-    fprintf('\nTest dependency analysis (static, advisory).\n');
-    disp(index(:, ["test_id","role","artifact","scope","status"]));
 end
 
 function file = model_file(name)

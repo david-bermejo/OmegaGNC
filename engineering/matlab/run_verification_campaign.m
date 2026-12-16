@@ -17,6 +17,14 @@ function [results, db, rvm, coverage, summary, runFolder] = run_verification_cam
     if isfield(execution_options,'SimulationProfile')
         simulation_profile=studio_campaign_profile(execution_options.SimulationProfile,execution_options.MonteCarloWorkers);
     end
+    studio_campaign_phase('configuration');
+    dependencySetting = string(getenv('ENGINEERING_STUDIO_DEPENDENCY_SNAPSHOT'));
+    if isempty(getenv('ENGINEERING_STUDIO_CONTROL')) || strlength(dependencySetting)==0
+        dependencySetting="on";
+    end
+    assert(ismember(dependencySetting,["on","off"]), ...
+        'Engineering:Campaign:InvalidOptions','Invalid dependency snapshot setting.');
+    dependency_snapshot_requested = dependencySetting=="on";
     project = currentProject;
     root = project.RootFolder;
     config = engineering_project_config(root);
@@ -38,6 +46,7 @@ function [results, db, rvm, coverage, summary, runFolder] = run_verification_cam
     fprintf("Evidence directory: %s\n", runFolder);
 
     % Without a final manifest the directory is an incomplete run.
+    studio_campaign_phase('provenance');
     capture_verification_provenance(root, runFolder, "start", config);
     studio_archive_profile(runFolder,simulation_profile);
     if ~isempty(getenv('ENGINEERING_STUDIO_CONTROL')) && strcmp(getenv('ENGINEERING_STUDIO_CANCEL_V1'),'1')
@@ -50,9 +59,10 @@ function [results, db, rvm, coverage, summary, runFolder] = run_verification_cam
     installed_products = ver;
     platform = computer;
     save(fullfile(runFolder, "environment.mat"), "started_utc", ...
-        "matlab_version", "installed_products", "platform", "config", "execution_options", "simulation_profile");
+        "matlab_version", "installed_products", "platform", "config", "execution_options", "simulation_profile", "dependency_snapshot_requested");
 
     % Fresh export, never reuse an index.json from a previous campaign.
+    studio_campaign_phase('requirements');
     exportFolder = fullfile(runFolder, "strictdoc_export");
     export_requirements(exportFolder, config);
     files = dir(fullfile(exportFolder, "**", "index.json"));
@@ -73,18 +83,37 @@ function [results, db, rvm, coverage, summary, runFolder] = run_verification_cam
     end
     selected = db.tests(ismember(db.tests.test_id, testIDs), :);
     studio_campaign_event('plan', struct('tests',height(selected),'work',sum(selected.sample_count)));
+    if ~isempty(getenv('ENGINEERING_STUDIO_CONTROL'))
+        for k = 1:height(selected)
+            row = struct('test_id',char(selected.test_id(k)), 'title',char(selected.title(k)), ...
+                'purpose',char(selected.purpose(k)), 'sample_count',selected.sample_count(k));
+            fprintf('STUDIO_PLAN_TEST:%s\n',jsonencode(row));
+        end
+    end
     % Archive the static dependency index under the same evidence manifest.
     % Failure does not prevent verification, but blocks selective planning.
-    try
-        [dependencyIndex, ~, ~, dependencySeeds] = assess_test_dependencies(db);
-        save(fullfile(runFolder, "dependencies.mat"), ...
-            "dependencyIndex", "dependencySeeds");
-    catch ME
-        warning("Engineering:DependencySnapshot", ...
-            "Dependency snapshot unavailable: %s", ME.message);
-        dependencyFile = fullfile(runFolder, "dependencies.mat");
-        if isfile(dependencyFile), delete(dependencyFile); end
+    dependency_snapshot_state = "SKIPPED";
+    if dependency_snapshot_requested
+        studio_campaign_phase('dependencies');
+        dependency_snapshot_state = "UNAVAILABLE";
+        try
+            [dependencyIndex, ~, ~, dependencySeeds, dependencyAnalysis] = assess_test_dependencies(db);
+            save(fullfile(runFolder, "dependencies.mat"), ...
+                "dependencyIndex", "dependencySeeds", "dependencyAnalysis");
+        catch ME
+            warning("Engineering:DependencySnapshot", ...
+                "Dependency snapshot unavailable: %s", ME.message);
+            dependencyFile = fullfile(runFolder, "dependencies.mat");
+            if isfile(dependencyFile), delete(dependencyFile); end
+        end
+    else
+        fprintf('Dependency snapshot explicitly skipped. Selective reverification is unavailable for this run.\n');
     end
+    % Keep the choice in hashed campaign metadata; absence of dependencies.mat
+    % continues to block dependency-based historical planning.
+    dependency_snapshot_state = string(dependency_snapshot_state);
+    if isfile(fullfile(runFolder,"dependencies.mat")), dependency_snapshot_state="CAPTURED"; end
+    studio_campaign_phase('execution');
     assert_saved_configuration();
     reports = cell(height(selected), 1);
     evidenceFiles = strings(height(selected), 1);
@@ -113,6 +142,7 @@ function [results, db, rvm, coverage, summary, runFolder] = run_verification_cam
         rethrow(ME);
     end
     studio_campaign_event('finalizing', struct());
+    studio_campaign_phase('reports');
     if isempty(reports)
         results = db.criteria([], :);
         results.value = zeros(0,1);
@@ -134,13 +164,15 @@ function [results, db, rvm, coverage, summary, runFolder] = run_verification_cam
     finished_utc = datetime("now", TimeZone="UTC");
     save(fullfile(runFolder, "campaign.mat"), "results", "db", "rvm", ...
         "coverage", "summary", "testEvidence", "started_utc", "finished_utc", ...
-        "fullCampaign", "testIDs", "execution_options", "simulation_profile", "-v7.3");
+        "fullCampaign", "testIDs", "execution_options", "simulation_profile", ...
+        "dependency_snapshot_requested", "dependency_snapshot_state", "-v7.3");
     writetable(testEvidence, fullfile(runFolder, "test_evidence.csv"));
     reportFile = export_verification_report(db, results, rvm, coverage, summary, ...
         fullfile(runFolder, "Verification_Report.xlsx"));
 
     % Do not finalize evidence if unsaved changes occurred during execution.
     assert_saved_configuration();
+    studio_campaign_phase('manifest');
     capture_verification_provenance(root, runFolder, "finish", config);
     provenance = jsondecode(fileread(fullfile(runFolder, "manifest.json")));
     if string(provenance.source_state) ~= "UNCHANGED_CLEAN"
