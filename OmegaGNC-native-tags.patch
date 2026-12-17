@@ -1,0 +1,44 @@
+diff --git a/requirements/OmegaGNC.sgra b/requirements/OmegaGNC.sgra
+index 113b8f0..84886ca 100644
+--- a/requirements/OmegaGNC.sgra
++++ b/requirements/OmegaGNC.sgra
+@@ -5,6 +5,9 @@ ELEMENTS:
+   - TITLE: UID
+     TYPE: String
+     REQUIRED: True
++  - TITLE: TAGS
++    TYPE: Tag
++    REQUIRED: False
+   - TITLE: STATUS
+     TYPE: SingleChoice(Draft, Approved, Retired)
+     REQUIRED: True
+@@ -32,6 +35,9 @@ ELEMENTS:
+   - TITLE: UID
+     TYPE: String
+     REQUIRED: True
++  - TITLE: TAGS
++    TYPE: Tag
++    REQUIRED: False
+   - TITLE: METRIC
+     TYPE: String
+     REQUIRED: True
+@@ -55,6 +61,9 @@ ELEMENTS:
+   - TITLE: UID
+     TYPE: String
+     REQUIRED: True
++  - TITLE: TAGS
++    TYPE: Tag
++    REQUIRED: False
+   - TITLE: TITLE
+     TYPE: String
+     REQUIRED: True
+@@ -87,6 +96,9 @@ ELEMENTS:
+   - TITLE: UID
+     TYPE: String
+     REQUIRED: True
++  - TITLE: TAGS
++    TYPE: Tag
++    REQUIRED: False
+   - TITLE: TITLE
+     TYPE: String
+     REQUIRED: True
